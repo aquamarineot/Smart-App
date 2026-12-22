@@ -13,6 +13,9 @@
     dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .6rem 1rem; }
     dt { font-weight: 700; } dd { margin: 0; }
     .error { color: #8a1f1f; }
+    .graph-wrap { width: 100%; overflow-x: auto; }
+    #rating-graph { display: block; width: 100%; min-width: 32rem; height: auto; }
+    .muted { color: #444; }
     input, select, textarea, button { font: inherit; max-width: 100%; }\n    @media (max-width: 28rem) { dl { grid-template-columns: 1fr; gap: .15rem; } dd { margin-bottom: .8rem; } }
     </style>
 </head>
@@ -35,7 +38,7 @@
         <button type="submit">Save check-in</button>
       </form>
       <p id="save-status" role="status"></p>
-      <h3>Past check-ins</h3><p id="empty-state">No check-ins saved in this browser yet.</p><ul id="checkin-history"></ul>
+      <h3>Rating history</h3><p>Ratings from 1 (very difficult) to 5 (going well), shown oldest to newest.</p><div class="graph-wrap"><svg id="rating-graph" role="img" aria-labelledby="graph-title graph-desc" viewBox="0 0 640 300"></svg></div><p id="graph-summary" class="muted"></p><h3>Past check-ins</h3><p id="empty-state">No check-ins saved in this browser yet.</p><ul id="checkin-history"></ul>
       <p><button id="clear-checkins" type="button">Clear check-ins from this browser</button></p>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
@@ -58,6 +61,24 @@
     function renderCheckins() {
       var list=document.getElementById("checkin-history"),rows=readCheckins();list.textContent="";document.getElementById("empty-state").hidden=rows.length>0;
       rows.forEach(function(row){var li=document.createElement("li"),p=document.createElement("p");p.textContent=row.date+" — Attention "+row.attention+"/5; Impulsivity "+row.impulsivity+"/5; Sleep "+row.sleep+"/5"+(row.notes?" — "+row.notes:"");li.appendChild(p);list.appendChild(li);});
+      drawGraph(rows);
+    }
+    // Draws the three saved ratings over time, with older entries on the left.
+    function drawGraph(rows) {
+      var svg=document.getElementById("rating-graph"),summary=document.getElementById("graph-summary");
+      svg.textContent="";
+      function el(name,attrs,text){var n=document.createElementNS("http://www.w3.org/2000/svg",name);Object.keys(attrs||{}).forEach(function(k){n.setAttribute(k,attrs[k]);});if(text)n.textContent=text;return n;}
+      svg.appendChild(el("title",{id:"graph-title"},"Caregiver check-in rating history"));
+      svg.appendChild(el("desc",{id:"graph-desc"},"Attention, impulsivity, and sleep ratings from 1 to 5 by check-in date."));
+      if(!rows.length){summary.textContent="Save a check-in to see the graph.";return;}
+      var data=rows.slice().sort(function(a,b){return a.date.localeCompare(b.date);}),left=48,right=620,top=24,bottom=238;
+      [1,2,3,4,5].forEach(function(v){var yy=bottom-(v-1)*(bottom-top)/4;svg.appendChild(el("line",{x1:left,y1:yy,x2:right,y2:yy,stroke:"#d6dce2"}));svg.appendChild(el("text",{x:left-12,y:yy+4,"text-anchor":"end",fill:"#17212b","font-size":"13"},String(v)));});
+      var series=[{key:"attention",label:"Attention",color:"#155eef"},{key:"impulsivity",label:"Impulsivity",color:"#b42318"},{key:"sleep",label:"Sleep",color:"#067647"}];
+      function x(idx){return data.length===1?(left+right)/2:left+idx*(right-left)/(data.length-1);}
+      function yy(val){return bottom-(val-1)*(bottom-top)/4;}
+      series.forEach(function(s,si){var pts=data.map(function(row,idx){return x(idx)+","+yy(Number(row[s.key]));}).join(" ");svg.appendChild(el("polyline",{points:pts,fill:"none",stroke:s.color,"stroke-width":"3"}));data.forEach(function(row,idx){svg.appendChild(el("circle",{cx:x(idx),cy:yy(Number(row[s.key])),r:"4",fill:s.color}));});svg.appendChild(el("text",{x:55+si*155,y:278,fill:s.color,"font-size":"14","font-weight":"600"},s.label));});
+      data.forEach(function(row,idx){if(idx===0||idx===data.length-1||data.length<6)svg.appendChild(el("text",{x:x(idx),y:258,"text-anchor":"middle",fill:"#344054","font-size":"11"},row.date));});
+      summary.textContent="Blue: attention. Red: impulsivity. Green: sleep. Higher ratings mean going better.";
     }
     // Returns valid saved check-ins, or an empty list if storage is unavailable or unreadable.
     function readCheckins() { try {var value=JSON.parse(localStorage.getItem(storageKey)||"[]");return Array.isArray(value)?value:[];}catch(error){return [];} }
