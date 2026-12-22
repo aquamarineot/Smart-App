@@ -20,9 +20,9 @@ A patient/caregiver-facing SMART on FHIR app for GitHub Pages. The patient/careg
 
 | Page | Default GitHub Pages URL |
 | --- | --- |
-| App, after sign-in | `https://<aquamarineot>.github.io/<aquamarineot/Smart-App>/` |
-| Health check | `https://<aquamarineot>.github.io/<aquamarineot/Smart-App>/health.html` |
-| Patient sign-in | `https://<aquamarineot>.github.io/<aquamarineot/Smart-App>/launch.html` |
+| App, after sign-in | `https://aquamarineot.github.io/aquamarineot/Smart-App>/` |
+| Health check | `https://aquamarineot.github.io/aquamarineot/Smart-App/health.html` |
+| Patient sign-in | `https://aquamarineot.github.io/aquamarineot/Smart-App/launch.html` |
 
 These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
