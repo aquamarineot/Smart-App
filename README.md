@@ -20,7 +20,7 @@ A patient/caregiver-facing SMART on FHIR app for GitHub Pages. The patient/careg
 
 | Page | Default GitHub Pages URL |
 | --- | --- |
-| App, after sign-in | `https://aquamarineot.github.io/aquamarineot/Smart-App>/` |
+| App, after sign-in | `https://aquamarineot.github.io/aquamarineot/Smart-App/` |
 | Health check | `https://aquamarineot.github.io/aquamarineot/Smart-App/health.html` |
 | Patient sign-in | `https://aquamarineot.github.io/aquamarineot/Smart-App/launch.html` |
 
