@@ -11,7 +11,7 @@
     <h1>CHOOSE A STUDENT</h1>
     <p>Select a patient to open the SMART Health IT R4 sandbox. After sign-in, you will return to the caregiver check-in page.</p>
     <form id="launch-form">
-      <label for="patient-choice">Sandbox patient</label>
+      <label for="patient-choice">Student</label>
       <select id="patient-choice">
         <option value="existing">Existing patient group</option>
         <option value="additional">Additional patient</option>
@@ -37,7 +37,7 @@
         iss: sandboxIssByChoice[document.getElementById("patient-choice").value]
       }).catch(function(error) {
         form.hidden = false;
-        document.querySelector("h1").textContent = "Choose a sandbox patient";
+        document.querySelector("h1").textContent = "Choose a student";
         document.getElementById("error").textContent = error.message || String(error);
       });
     });
