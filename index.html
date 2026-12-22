@@ -28,6 +28,7 @@
     </section>
     <section id="record" hidden aria-labelledby="checkin-heading">
       <h2 id="checkin-heading">Caregiver check-in</h2>
+      <section aria-labelledby="med-title"><h3 id="med-title">Medication information</h3><p id="med-status" role="status">Loading medications…</p><ul id="med-list"></ul></section>
       <p>Record a daily snapshot of attention, impulsivity, and sleep. These notes are for tracking patterns and do not diagnose or treat ADHD.</p>
       <form id="checkin-form">
         <p><label for="checkin-date">Date</label><br><input id="checkin-date" name="date" type="date" required></p>
@@ -49,8 +50,26 @@
     document.getElementById("checkin-form").addEventListener("submit", saveCheckin);
     document.getElementById("clear-checkins").addEventListener("click", clearCheckins);
     document.getElementById("sign-out").addEventListener("click", function(event){event.preventDefault();sessionStorage.clear();location.href="./";});
-    FHIR.oauth2.ready().then(function(){document.getElementById("signed-out").hidden=true;document.getElementById("record").hidden=false;renderCheckins();}).catch(function(){});
+    FHIR.oauth2.ready().then(function(client){document.getElementById("signed-out").hidden=true;document.getElementById("record").hidden=false;renderCheckins();loadMedications(client);}).catch(function(){});
     // Saves the caregiver's dated ratings and optional note in this browser's local storage, then refreshes the visible history.
+    // Reads MedicationRequest records for the signed-in patient and shows medication names, status, and dosage text when present.
+    function loadMedications(client) {
+      var list=document.getElementById("med-list"),status=document.getElementById("med-status");
+      client.request("MedicationRequest?patient="+encodeURIComponent(client.patient.id)+"&_count=100").then(function(bundle) {
+        var items=((bundle&&bundle.entry)||[]).map(function(entry){return entry.resource;}).filter(Boolean);
+        list.textContent="";
+        if(!items.length){status.textContent="No medication requests found for this patient.";return;}
+        items.forEach(function(item) {
+          var cc=item.medicationCodeableConcept||{},coding=cc.coding||[];
+          var name=cc.text||(coding[0]&&coding[0].display)||(item.medicationReference&&item.medicationReference.display)||"Medication name not recorded";
+          var dosage=(item.dosageInstruction||[]).map(function(d){return d.text||"";}).filter(Boolean).join("; ");
+          var li=document.createElement("li");
+          li.textContent=name+(item.status?" — Status: "+item.status:"")+(dosage?" — "+dosage:"");
+          list.appendChild(li);
+        });
+        status.textContent="";
+      }).catch(function(){status.textContent="Could not load medication information for this patient.";});
+    }
     function saveCheckin(event) {
       event.preventDefault();
       var form=event.currentTarget, entry={date:form.date.value,attention:Number(form.attention.value),impulsivity:Number(form.impulsivity.value),sleep:Number(form.sleep.value),notes:form.notes.value.trim()};
