@@ -28,6 +28,7 @@
     </section>
     <section id="record" hidden aria-labelledby="checkin-heading">
       <h2 id="checkin-heading">Caregiver check-in</h2>
+      <section aria-labelledby="careplan-title"><h3 id="careplan-title">Care plans</h3><p id="careplan-status" role="status">Loading care plans…</p><ul id="careplan-list"></ul></section>
       <section aria-labelledby="med-title"><h3 id="med-title">Medication information</h3><p id="med-status" role="status">Loading medications…</p><ul id="med-list"></ul></section>
       <p>Record a daily snapshot of attention, impulsivity, and sleep. These notes are for tracking patterns and do not diagnose or treat ADHD.</p>
       <form id="checkin-form">
@@ -50,8 +51,24 @@
     document.getElementById("checkin-form").addEventListener("submit", saveCheckin);
     document.getElementById("clear-checkins").addEventListener("click", clearCheckins);
     document.getElementById("sign-out").addEventListener("click", function(event){event.preventDefault();sessionStorage.clear();location.href="./";});
-    FHIR.oauth2.ready().then(function(client){document.getElementById("signed-out").hidden=true;document.getElementById("record").hidden=false;renderCheckins();loadMedications(client);}).catch(function(){});
+    FHIR.oauth2.ready().then(function(client){document.getElementById("signed-out").hidden=true;document.getElementById("record").hidden=false;renderCheckins();loadMedications(client);loadCarePlans(client);}).catch(function(){});
     // Saves the caregiver's dated ratings and optional note in this browser's local storage, then refreshes the visible history.
+    // Reads CarePlan resources for this signed-in patient and displays their title, status, dates, and activity descriptions.
+    function loadCarePlans(client) {
+      var list=document.getElementById("careplan-list"),status=document.getElementById("careplan-status");
+      client.request("CarePlan?patient="+encodeURIComponent(client.patient.id)+"&_count=100").then(function(bundle) {
+        var items=((bundle&&bundle.entry)||[]).map(function(entry){return entry.resource;}).filter(Boolean);
+        list.textContent="";
+        if(!items.length){status.textContent="No care plans found for this patient.";return;}
+        items.forEach(function(plan) {
+          var title=(plan.title)||(plan.category||[]).map(function(c){return c.text||((c.coding||[])[0]||{}).display||"";}).filter(Boolean).join(", ")||"Care plan";
+          var details=[title,plan.status?"Status: "+plan.status:null,plan.period&&plan.period.start?"From "+plan.period.start:null,plan.period&&plan.period.end?"To "+plan.period.end:null];
+          (plan.activity||[]).forEach(function(a){var text=a.detail&&a.detail.description;if(text)details.push("Activity: "+text);});
+          var li=document.createElement("li");li.textContent=details.filter(Boolean).join(" — ");list.appendChild(li);
+        });
+        status.textContent="";
+      }).catch(function(){status.textContent="Could not load care plans for this patient.";});
+    }
     // Reads MedicationRequest records for the signed-in patient and shows medication names, status, and dosage text when present.
     function loadMedications(client) {
       var list=document.getElementById("med-list"),status=document.getElementById("med-status");
