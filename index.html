@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>Caregiver check-in | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -13,7 +13,7 @@
     dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .6rem 1rem; }
     dt { font-weight: 700; } dd { margin: 0; }
     .error { color: #8a1f1f; }
-    @media (max-width: 28rem) { dl { grid-template-columns: 1fr; gap: .15rem; } dd { margin-bottom: .8rem; } }
+    input, select, textarea, button { font: inherit; max-width: 100%; }\n    @media (max-width: 28rem) { dl { grid-template-columns: 1fr; gap: .15rem; } dd { margin-bottom: .8rem; } }
     </style>
 </head>
 <body>
@@ -23,71 +23,46 @@
       <h2 id="signed-out-heading">Sign in</h2><p>Sign in to view your patient record and recent results.</p>
       <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
     </section>
-    <section id="record" hidden aria-labelledby="patient-heading">
-      <h2 id="patient-heading">Patient</h2><p id="identity"></p>
-      <section aria-labelledby="results-heading"><h2 id="results-heading">Recent results</h2>
-        <p id="loading" role="status">Loading your record…</p>
-        <p id="observation-error" class="error" role="alert" hidden></p>
-        <p id="empty-state" hidden>The sandbox patient has no matching observations.</p>
-        <dl id="results" hidden><dt>Height</dt><dd id="height"></dd><dt>Blood pressure</dt><dd id="blood-pressure"></dd><dt>HDL</dt><dd id="hdl"></dd><dt>LDL</dt><dd id="ldl"></dd></dl>
-      </section><p><a href="./" id="sign-out">Sign out</a></p>
+    <section id="record" hidden aria-labelledby="checkin-heading">
+      <h2 id="checkin-heading">Caregiver check-in</h2>
+      <p>Record a daily snapshot of attention, impulsivity, and sleep. These notes are for tracking patterns and do not diagnose or treat ADHD.</p>
+      <form id="checkin-form">
+        <p><label for="checkin-date">Date</label><br><input id="checkin-date" name="date" type="date" required></p>
+        <p><label for="attention">Attention (1 = very difficult, 5 = going well)</label><br><select id="attention" name="attention" required><option value="">Choose a rating</option><option value="1">1 — Very difficult</option><option value="2">2 — Difficult</option><option value="3">3 — Mixed</option><option value="4">4 — Going well</option><option value="5">5 — Going very well</option></select></p>
+        <p><label for="impulsivity">Impulsivity (1 = very difficult, 5 = going well)</label><br><select id="impulsivity" name="impulsivity" required><option value="">Choose a rating</option><option value="1">1 — Very difficult</option><option value="2">2 — Difficult</option><option value="3">3 — Mixed</option><option value="4">4 — Going well</option><option value="5">5 — Going very well</option></select></p>
+        <p><label for="sleep">Sleep last night (1 = very difficult, 5 = restful)</label><br><select id="sleep" name="sleep" required><option value="">Choose a rating</option><option value="1">1 — Very difficult</option><option value="2">2 — Difficult</option><option value="3">3 — Mixed</option><option value="4">4 — Restful</option><option value="5">5 — Very restful</option></select></p>
+        <p><label for="notes">Optional notes</label><br><textarea id="notes" name="notes" maxlength="500" rows="3"></textarea></p>
+        <button type="submit">Save check-in</button>
+      </form>
+      <p id="save-status" role="status"></p>
+      <h3>Past check-ins</h3><p id="empty-state">No check-ins saved in this browser yet.</p><ul id="checkin-history"></ul>
+      <p><button id="clear-checkins" type="button">Clear check-ins from this browser</button></p>
+      <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
   <script>
-    var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-    FHIR.oauth2.ready().then(loadRecord).catch(function (error) {
-      document.getElementById("loading").hidden = true;
-      if (cameBackFromAuth) showError(error);
-    });
-    document.getElementById("sign-out").addEventListener("click", function (event) {
-      event.preventDefault(); sessionStorage.clear(); location.href = "./";
-    });
-
-    // Reads the authorized patient's identity and matching observations, then shows identity before results.
-    function loadRecord(client) {
-      document.getElementById("signed-out").hidden = true;
-      document.getElementById("record").hidden = false;
-      var id = client.patient.id;
-      return client.patient.read().then(function (patient) {
-        document.getElementById("identity").textContent = [formatName(patient), patient.gender || "gender not recorded", patient.birthDate || "birth date not recorded", formatAge(patient.birthDate)].join(" · ");
-        return getObservations(client, id);
-      }).then(renderResults).catch(function (error) {
-        document.getElementById("loading").hidden = true;
-        document.getElementById("observation-error").textContent = "Could not load recent results. Your patient identity is still shown.";
-        document.getElementById("observation-error").hidden = false;
-      });
+    var storageKey = "smart-app-caregiver-checkins-v1";
+    document.getElementById("checkin-date").value = new Date().toISOString().slice(0,10);
+    document.getElementById("checkin-form").addEventListener("submit", saveCheckin);
+    document.getElementById("clear-checkins").addEventListener("click", clearCheckins);
+    document.getElementById("sign-out").addEventListener("click", function(event){event.preventDefault();sessionStorage.clear();location.href="./";});
+    FHIR.oauth2.ready().then(function(){document.getElementById("signed-out").hidden=true;document.getElementById("record").hidden=false;renderCheckins();}).catch(function(){});
+    // Saves the caregiver's dated ratings and optional note in this browser's local storage, then refreshes the visible history.
+    function saveCheckin(event) {
+      event.preventDefault();
+      var form=event.currentTarget, entry={date:form.date.value,attention:Number(form.attention.value),impulsivity:Number(form.impulsivity.value),sleep:Number(form.sleep.value),notes:form.notes.value.trim()};
+      try { var rows=readCheckins();rows.unshift(entry);localStorage.setItem(storageKey,JSON.stringify(rows));form.reset();document.getElementById("checkin-date").value=new Date().toISOString().slice(0,10);document.getElementById("save-status").textContent="Check-in saved on this device.";renderCheckins(); }
+      catch(error){document.getElementById("save-status").textContent="Could not save this check-in in this browser.";}
     }
-    // Requests only Observation resources for this authorized patient and the requested LOINC codes.
-    function getObservations(client, id) {
-      var codes = "8302-2,85354-9,8480-6,8462-4,2085-9,13457-7";
-      return client.request("Observation?patient=" + encodeURIComponent(id) + "&code=" + codes + "&_count=100")
-        .then(function (bundle) { return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean); });
+    // Reads saved caregiver check-ins from local storage and displays their ratings and notes as text.
+    function renderCheckins() {
+      var list=document.getElementById("checkin-history"),rows=readCheckins();list.textContent="";document.getElementById("empty-state").hidden=rows.length>0;
+      rows.forEach(function(row){var li=document.createElement("li"),p=document.createElement("p");p.textContent=row.date+" — Attention "+row.attention+"/5; Impulsivity "+row.impulsivity+"/5; Sleep "+row.sleep+"/5"+(row.notes?" — "+row.notes:"");li.appendChild(p);list.appendChild(li);});
     }
-    // Picks the newest matching values, reads valueQuantity and blood pressure components, and displays missing values as Not recorded.
-    function renderResults(items) {
-      document.getElementById("loading").hidden = true;
-      if (!items.length) { document.getElementById("empty-state").hidden = false; return; }
-      function newest(code) { return items.filter(function (o) { return (o.code && o.code.coding || []).some(function (c) { return c.code === code; }); }).sort(function (a,b) { return dateOf(b)-dateOf(a); })[0]; }
-      function dateOf(o) { return Date.parse(o.effectiveDateTime || o.issued || "") || 0; }
-      function quantity(o) { var q=o && o.valueQuantity; return q && q.value != null ? q.value + (q.unit ? " " + q.unit : "") : "Not recorded"; }
-      function dated(o, value) { return value + (o && (o.effectiveDateTime || o.issued) ? " · " + new Date(o.effectiveDateTime || o.issued).toLocaleDateString() : ""); }
-      var pressure = newest("85354-9"), sys = pressure && (pressure.component || []).filter(function (c) { return c.code && (c.code.coding||[]).some(function(x){return x.code==="8480-6";}); })[0], dia = pressure && (pressure.component||[]).filter(function(c){return c.code&&(c.code.coding||[]).some(function(x){return x.code==="8462-4";});})[0];
-      if (!pressure) { var so=newest("8480-6"), dobs=newest("8462-4"); pressure=so||dobs; document.getElementById("blood-pressure").textContent=dated(pressure, so&&dobs ? quantity(so)+"/"+quantity(dobs) : "Not recorded"); }
-      else document.getElementById("blood-pressure").textContent=dated(pressure, sys&&dia ? quantity(sys.valueQuantity ? {valueQuantity:sys.valueQuantity}:null)+"/"+quantity(dia.valueQuantity ? {valueQuantity:dia.valueQuantity}:null) : "Not recorded");
-      [["height","8302-2"],["hdl","2085-9"],["ldl","13457-7"]].forEach(function(row){var o=newest(row[1]);document.getElementById(row[0]).textContent=dated(o,quantity(o));});
-      document.getElementById("results").hidden = false;
-    }
-    // Reads the FHIR name list defensively and returns a readable patient name.
-    function formatName(patient) {
-      var names=Array.isArray(patient.name)?patient.name:[], name=names.filter(function(n){return n.use==="official";})[0]||names[0];
-      if(!name)return "Name not recorded"; if(name.text)return name.text;
-      return ((Array.isArray(name.given)?name.given.join(" "):"")+" "+(name.family||"")).trim()||"Name not recorded";
-    }
-    // Uses the patient's birth date to calculate age for the identity line.
-    function formatAge(date) { if(!date)return "age not recorded";var p=date.split("-"),y=+p[0],m=+(p[1]||1)-1,d=+(p[2]||1),n=new Date(),a=n.getFullYear()-y;if(n.getMonth()<m||(n.getMonth()===m&&n.getDate()<d))a--;return a+" years"; }
-    // Shows an authorization error as readable text instead of a blank page.
-    function showError(error) { var node=document.getElementById("error");node.hidden=false;node.textContent=(error&&error.message)||String(error); }
+    // Returns valid saved check-ins, or an empty list if storage is unavailable or unreadable.
+    function readCheckins() { try {var value=JSON.parse(localStorage.getItem(storageKey)||"[]");return Array.isArray(value)?value:[];}catch(error){return [];} }
+    // Removes all check-in history stored by this app in the current browser.
+    function clearCheckins() { localStorage.removeItem(storageKey);document.getElementById("save-status").textContent="Check-ins cleared from this browser.";renderCheckins(); }
   </script>
 </body>
 </html>
