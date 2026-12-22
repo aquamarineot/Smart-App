@@ -18,16 +18,8 @@
     // because the launch type is patient-standalone (the 3 below).
     // A different iss on the query string wins, so the SMART Launcher can
     // still start this same page.
-    var launchOptions = [
-      3, "", "", "AUTO",
-      0, 0, 0,
-      "", "", "", "", "", "", "",
-      0, 1, ""
-    ];
-
-    var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
-      + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
-      + "/fhir";
+    // Use the exact patient-specific R4 sandbox endpoint supplied for this app.
+    var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjI3MjUzOWMyLWU1MTYtNGYxNi04ZjQ3LTU3MzkyM2JmOTkyNCIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
 
     // authorize() redirects the browser. Code after it does not run
     // unless the sandbox cannot be reached.
