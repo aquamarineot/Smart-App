@@ -1,6 +1,6 @@
 # SMART Student Check-In
 
-A SMART on FHIR app for caregivers, school personnel, and students/patients aged 14 or older to monitor attention, impulsivity, and sleep.
+A SMART  FHIR app for caregivers, school personnel, and students/patients aged 14 or older to monitor attention, impulsivity, and sleep.
 
 ## Launch Instructions
 
