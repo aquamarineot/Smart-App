@@ -1,7 +1,6 @@
 # SMART Patient App
 
-A patient/caregiver-facing SMART on FHIR app for GitHub Pages. The patient/caregiver signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
-
+AA provider-facing SMART on FHIR app that helps caregivers, school personnel, and students monitor their behaviors during the day. These behaviors are attention, impulsivity, and sleep. This is to provide data on the effectiveness of medication, lifestyle changes, and school environmental modifications and accomodations in regards to ADHD symptoms.
 ## Files
 
 | File | Purpose |
