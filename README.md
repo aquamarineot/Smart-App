@@ -2,7 +2,9 @@
 
 A SMART  FHIR app for caregivers, school personnel, and students/patients aged 14 or older to monitor attention, impulsivity, and sleep.
 This app runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds synthetic patients only.
+
 App: https://aquamarineot.github.io/Smart-App/
+
 Repository: https://github.com/aquamarineot/Smart-App/
 
 
